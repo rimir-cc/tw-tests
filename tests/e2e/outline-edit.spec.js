@@ -962,11 +962,14 @@ test.describe("outline edit", () => {
 	});
 	test("empty tiddler, insert before, heading moves across blocks, heading to bullet", async ({ page, request }) => {
 		await createTiddler(request, title, { text: "" });
-		await outlined(page, title);
+		await open(page, title);
 		const frame = frameOf(page, title), menu = frame.locator(".rr-ol-menu");
-		// Empty: a hint; clicking it and Enter writes a first paragraph
-		await expect(frame.locator(".rr-ol-empty")).toHaveCount(1);
-		await frame.locator(".rr-ol-empty").click();
+		// Idle and empty: a hint to Ctrl-Click, a real click target (without it the outline has no height)
+		await expect(frame.locator(".rr-ol-empty")).toHaveText(/Ctrl-Click/);
+		await frame.locator(".rr-ol-empty").click({ modifiers: ["Control"] });
+		await expect(frame.locator(".rr-ol.rr-ol-awake")).toHaveCount(1);
+		// Awake and empty: the hint changes; Enter writes a first paragraph
+		await expect(frame.locator(".rr-ol-empty")).toHaveText(/Enter writes a first paragraph/);
 		await page.keyboard.press("Enter");
 		await expect(hosts(page)).toHaveCount(1);
 		await expect(frame.locator(".rr-ol-empty")).toBeHidden();
