@@ -70,6 +70,40 @@ test.describe("outline overlay", () => {
 		await expect(overlay.locator("li").last()).toHaveText("t2X");
 	});
 
+	test("the overlay's ? sits in its title bar; ? opens the key overview inside the overlay, not the host's", async ({ page }) => {
+		const overlay = await openOverlay(page);
+		const bar = overlay.locator(".rr-ol-overlay-bar");
+		const button = bar.locator(".rr-ol-help-button");
+		await expect(button).toBeVisible();
+		// Inside the bar's box, left of the open and close buttons
+		const barBox = await bar.boundingBox(), buttonBox = await button.boundingBox();
+		expect(buttonBox.y).toBeGreaterThanOrEqual(barBox.y - 1);
+		expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(barBox.y + barBox.height + 1);
+		await page.keyboard.press("?");
+		await expect(overlay.locator(".rr-ol-help")).toBeVisible();
+		await expect(frameOf(page, title).locator(".rr-ol-help")).toHaveCount(1);
+		// Escape closes the overview first, the overlay stays
+		await page.keyboard.press("Escape");
+		await expect(overlay.locator(".rr-ol-help")).toHaveCount(0);
+		await expect(overlay).toHaveCount(1);
+		// The button toggles it too
+		await button.click();
+		await expect(overlay.locator(".rr-ol-help")).toBeVisible();
+	});
+
+	test("the overlay does not wake the target's own view in the story", async ({ page }) => {
+		await outlined(page, title);
+		await navigateToTiddler(page, target);
+		await expect(frameOf(page, target).locator(".rr-ol")).toHaveCount(1);
+		await frameOf(page, title).locator(".rr-ol").dispatchEvent("click", { ctrlKey: true, bubbles: true });
+		await frameOf(page, title).locator(".rr-ol p", { hasText: "para" }).click();
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("Shift+Enter");
+		const overlay = frameOf(page, title).locator(".rr-ol-overlay");
+		await expect(overlay.locator(".rr-ol.rr-ol-awake")).toHaveCount(1);
+		await expect(frameOf(page, target).locator(".rr-ol.rr-ol-awake")).toHaveCount(0);
+	});
+
 	test("escape clears the overlay's selection, then closes it; the host has the focus and its unit again", async ({ page }) => {
 		const overlay = await openOverlay(page);
 		await page.keyboard.press("Escape");
