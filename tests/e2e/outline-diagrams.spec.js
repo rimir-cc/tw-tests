@@ -52,10 +52,15 @@ test.describe("outline diagrams", () => {
 		await expect.poll(() => text(page, title)).toBe("para\n\n$$$text/vnd.graphviz\n" + STARTER + "\n$$$");
 		await expect(frameOf(page, title).locator(".rr-gv svg")).toHaveCount(1);
 		await expect(frameOf(page, title).locator("[data-ol-type=graphviz]")).toHaveAttribute("data-ol-typed", "yes");
-		// Edited without the $$$ lines
+		// Edited without the $$$ lines, with a live preview below the field that follows the typing
 		await frameOf(page, title).locator(".rr-gv").dblclick();
 		await expect(field).toHaveValue(STARTER);
+		const preview = frameOf(page, title).locator(".rr-ol-editor-host .rr-ol-diagram-preview");
+		await expect(preview.locator("svg g.node")).toHaveCount(2);
+		await field.fill("digraph { a -> b -> c }");
+		await expect(preview.locator("svg g.node")).toHaveCount(3);
 		await page.keyboard.press("Escape");
+		await expect.poll(() => text(page, title)).toBe("para\n\n$$$text/vnd.graphviz\n" + STARTER + "\n$$$");
 	});
 
 	test("a code block turns into a graphviz block and back", async ({ page, request }) => {
@@ -100,7 +105,7 @@ test.describe("outline diagrams", () => {
 		await expect(overlay).toHaveCSS("border-top-color", "rgb(232, 128, 12)");
 		await overlay.locator("textarea").fill("digraph { a -> b -> c }");
 		// The preview follows the typing, the diagram does not change yet
-		await expect(overlay.locator(".rr-ol-overlay-preview svg g.node")).toHaveCount(3);
+		await expect(overlay.locator(".rr-ol-diagram-preview svg g.node")).toHaveCount(3);
 		expect(await text(page, graph)).toBe(STARTER);
 		await page.keyboard.press("Escape");
 		await expect(overlay).toHaveCount(0);
@@ -130,7 +135,7 @@ test.describe("outline diagrams", () => {
 		await picker.focus();
 		await picker.selectOption({ label: "Colours and shapes" });
 		await expect(overlay.locator("textarea.rr-ol-overlay-code")).toHaveValue(/fillcolor=palegreen/);
-		await expect(overlay.locator(".rr-ol-overlay-preview svg g.node")).toHaveCount(4);
+		await expect(overlay.locator(".rr-ol-diagram-preview svg g.node")).toHaveCount(4);
 		// The picker is back on "Examples"; the diagram itself is unchanged until Ctrl-Enter
 		await expect(picker).toHaveValue("");
 		expect(await text(page, graph)).toBe("digraph { a -> b }");
