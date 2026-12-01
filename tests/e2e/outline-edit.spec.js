@@ -474,6 +474,25 @@ test.describe("outline edit", () => {
 		await expect(menu).toBeVisible();
 		await expect(menu.locator(".rr-ol-menu-group")).toHaveText(["Insert after", "Insert before", "Turn into", "More"]);
 		await expect(active).toHaveText("Paragraph");
+		// Right / Left jump to the first entry of the next / previous section
+		await page.keyboard.press("ArrowRight");
+		await page.keyboard.press("ArrowRight");
+		await expect(active).toHaveText("Heading 1");
+		await page.keyboard.press("ArrowLeft");
+		await expect(active).toHaveText("Paragraph");
+		// Up from the end of the scrolled menu: the section's name is in view with its first entry
+		await page.keyboard.press("End");
+		await page.keyboard.press("ArrowLeft");
+		await page.keyboard.press("ArrowLeft");
+		await expect(active).toHaveText("Paragraph");
+		const head = menu.locator(".rr-ol-menu-group", { hasText: "Insert before" });
+		expect(await menu.evaluate((m) => m.scrollHeight > m.clientHeight)).toBe(true);
+		const inView = await head.evaluate((h) => {
+			const m = h.parentNode.getBoundingClientRect(), r = h.getBoundingClientRect();
+			return r.top >= m.top - 1 && r.bottom <= m.bottom + 1;
+		});
+		expect(inView).toBe(true);
+		await page.keyboard.press("Home");
 		// Below the selected paragraph
 		const pBox = await frameOf(page, title).locator(".rr-ol p").boundingBox();
 		const mBox = await menu.boundingBox();
@@ -818,6 +837,10 @@ test.describe("outline edit", () => {
 		await expect(help).toBeVisible();
 		await expect(help).toContainText("Navigate");
 		await expect(help).toContainText("In the block menu");
+		await expect(help).toContainText("first entry of the previous / next section");
+		// The settings tab lists the fixed menu keys too
+		expect(await page.evaluate(() => $tw.wiki.renderTiddler("text/plain", "$:/plugins/rimir/outline/settings")))
+			.toMatch(/In the block menu[\s\S]*first entry of the previous \/ next section/);
 		await expect(help.locator("kbd", { hasText: /^alt-Up$/ })).toHaveCount(1);
 		// Outside the outline: no new units, the keys keep working, the focus stays
 		await expect(frame.locator(".rr-ol .rr-ol-help")).toHaveCount(0);

@@ -57,6 +57,44 @@ test.describe("outline range", () => {
 		await expect(frameOf(page, title).locator("p.rr-ol-selected")).toHaveCount(1);
 	});
 
+	test("a band marks what the selection takes along: a heading's section, both sections of a heading range", async ({ page, request }) => {
+		await createTiddler(request, title, { text: "! H\n\nx\n\n* a\n** a1\n* b\n\n! I\n\nz\n\n! J\n\nw" });
+		await outlined(page, title);
+		const frame = frameOf(page, title), band = frame.locator(".rr-ol-carry-band");
+		const box = (loc) => loc.boundingBox();
+		// A plain block takes nothing along: no band
+		await frame.locator(".rr-ol p", { hasText: "x" }).click();
+		await expect(band).toBeHidden();
+		// A heading: from the heading to the end of its section, not into the next one
+		await frame.locator(".rr-ol h1", { hasText: "H" }).click();
+		await expect(band).toBeVisible();
+		let b = await box(band);
+		const h = await box(frame.locator(".rr-ol h1", { hasText: "H" }));
+		const a1 = await box(frame.locator(".rr-ol li li", { hasText: "a1" }));
+		let next = await box(frame.locator(".rr-ol h1", { hasText: "I" }));
+		expect(b.y).toBeLessThanOrEqual(h.y);
+		expect(b.y + b.height).toBeGreaterThanOrEqual(a1.y + a1.height);
+		expect(b.y + b.height).toBeLessThanOrEqual(next.y);
+		// A range of two headings: one band over both sections, up to the third heading
+		await page.keyboard.press("Shift+ArrowDown");
+		await expect(frame.locator("h1.rr-ol-selected")).toHaveCount(2);
+		b = await box(band);
+		const z = await box(frame.locator(".rr-ol p", { hasText: "z" }));
+		next = await box(frame.locator(".rr-ol h1", { hasText: "J" }));
+		expect(b.y + b.height).toBeGreaterThanOrEqual(z.y + z.height);
+		expect(b.y + b.height).toBeLessThanOrEqual(next.y);
+		// A bullet with a sub-item gets the band too; Escape clears the selection and the band
+		await frame.locator(".rr-ol li", { hasText: "a" }).first().click({ position: { x: 5, y: 5 } });
+		await expect(band).toBeVisible();
+		b = await box(band);
+		const sub = await box(frame.locator(".rr-ol li li", { hasText: "a1" }));
+		const sibling = await box(frame.locator(".rr-ol li", { hasText: /^b$/ }));
+		expect(b.y + b.height).toBeGreaterThanOrEqual(sub.y + sub.height);
+		expect(b.y + b.height).toBeLessThanOrEqual(sibling.y + 3);
+		await page.keyboard.press("Escape");
+		await expect(band).toBeHidden();
+	});
+
 	test("externalize a paragraph: it renders in place from its new tiddler", async ({ page, request }) => {
 		await createTiddler(request, title, { text: "a\n\nb\n\nc" });
 		await outlined(page, title);
