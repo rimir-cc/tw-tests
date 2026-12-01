@@ -31,6 +31,21 @@ async function outlined(page, title) {
 	await expect(frameOf(page, title).locator(".rr-ol.rr-ol-awake")).toHaveCount(1);
 }
 
+/*
+The full editor setting in this page only. The tests run in parallel against one server: a setting saved there would
+reach the pages of other tests and give them the full editor. Its save is answered here instead of by the server.
+*/
+const FULL_EDITOR = "$:/config/rimir/outline/full-editor";
+async function fullEditorHere(page) {
+	await page.route((url) => decodeURIComponent(url.pathname).endsWith("/tiddlers/" + FULL_EDITOR), (route) => {
+		if(route.request().method() !== "PUT") {
+			return route.continue();
+		}
+		return route.fulfill({ status: 204, headers: { Etag: '"default/' + encodeURIComponent(FULL_EDITOR) + '/1:"' } });
+	});
+	await page.evaluate((t) => $tw.wiki.addTiddler({ title: t, text: "yes" }), FULL_EDITOR);
+}
+
 function text(page, title) {
 	return page.evaluate((t) => $tw.wiki.getTiddlerText(t), title);
 }
@@ -227,12 +242,11 @@ test.describe("outline edit", () => {
 
 	for(const full of [false, true]) {
 		test("shift-enter inserts newline in item" + (full ? " (full editor)" : ""), async ({ page, request }) => {
-			if(full) {
-				extra.push("$:/config/rimir/outline/full-editor");
-				await createTiddler(request, "$:/config/rimir/outline/full-editor", { text: "yes" });
-			}
 			await createTiddler(request, title, { text: "* ac\n* d\n** d1" });
 			await outlined(page, title);
+			if(full) {
+				await fullEditorHere(page);
+			}
 			await editItem(page, title, "ac");
 			// At the caret, not at the end
 			await page.keyboard.press("End");
@@ -581,10 +595,9 @@ test.describe("outline edit", () => {
 	});
 
 	test("editor toolbar present", async ({ page, request }) => {
-		extra.push("$:/config/rimir/outline/full-editor");
-		await createTiddler(request, "$:/config/rimir/outline/full-editor", { text: "yes" });
 		await createTiddler(request, title, { text: "* a" });
 		await outlined(page, title);
+		await fullEditorHere(page);
 		await editItem(page, title, "a");
 		const toolbar = hosts(page).locator(".tc-editor-toolbar");
 		await expect(toolbar).toHaveCount(1);
@@ -592,6 +605,12 @@ test.describe("outline edit", () => {
 		// Clicking a toolbar button does not close the editor or steal the selection frame
 		await toolbar.locator("button").first().click();
 		await expect(hosts(page)).toHaveCount(1);
+		// The setting stayed in this page: the server (and so the other tests) never got it
+		await page.waitForTimeout(1500);
+		// (the plugin ships the setting with its default: the server answers with the shadow, never with "yes")
+		expect(await page.evaluate((t) => $tw.wiki.getTiddlerText(t), FULL_EDITOR)).toBe("yes");
+		const onServer = await request.get("/recipes/default/tiddlers/" + encodeURIComponent(FULL_EDITOR));
+		expect(onServer.status() === 404 || (await onServer.json()).text !== "yes").toBe(true);
 	});
 
 	test("outside change keeps typed text", async ({ page, request }) => {
