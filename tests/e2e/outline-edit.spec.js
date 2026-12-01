@@ -104,6 +104,16 @@ test.describe("outline edit", () => {
 		});
 		expect(placement).toEqual({ tag: "div", first: true, liStart: "4", own: true });
 		expect(await editorValue(page)).toBe("b");
+		// The item keeps its bullet while edited: visible, at the item's own size
+		expect(await page.evaluate(() => {
+			const li = document.querySelector(".rr-ol-editor-host").parentNode;
+			const sub = li.querySelector("li");
+			return { visibility: getComputedStyle(li).visibility, size: getComputedStyle(li, "::marker").fontSize,
+				own: getComputedStyle(sub, "::marker").fontSize };
+		})).toEqual(await page.evaluate(() => {
+			const size = getComputedStyle(document.querySelector(".rr-ol-editor-host").parentNode.querySelector("li"), "::marker").fontSize;
+			return { visibility: "visible", size: size, own: size };
+		}));
 		await expect(hosts(page)).toBeVisible();
 		await expect(frameOf(page, title).locator("li").filter({ hasText: /^b1$/ })).toBeVisible();
 		await page.keyboard.press("Escape");
@@ -419,6 +429,39 @@ test.describe("outline edit", () => {
 		await page.keyboard.press("Control+Enter");
 		await expect.poll(() => text(page, title)).toBe("* a\n* bXYZc\n** b1");
 		await expect(hosts(page)).toHaveCount(0);
+	});
+
+	test("alt-enter in a new empty field: the type menu works with the keyboard", async ({ page, request }) => {
+		await createTiddler(request, title, { text: "para" });
+		await outlined(page, title);
+		const menu = frameOf(page, title).locator(".rr-ol-menu");
+		await frameOf(page, title).locator(".rr-ol p").click();
+		await page.keyboard.press("Control+Enter");
+		await expect(hosts(page)).toHaveCount(1);
+		await expect(hosts(page).locator("textarea")).toHaveValue("");
+		await page.keyboard.press("Alt+Enter");
+		await expect(menu).toBeVisible();
+		// The empty field stays, the menu hangs below it
+		await expect(hosts(page).locator("textarea")).toBeVisible();
+		const fBox = await hosts(page).boundingBox();
+		expect((await menu.boundingBox()).y).toBeGreaterThanOrEqual(fBox.y + fBox.height - 1);
+		// Escape closes only the menu; Alt-Enter again, then pick with the keyboard
+		await page.keyboard.press("Escape");
+		await expect(menu).toHaveCount(0);
+		await expect(hosts(page).locator("textarea")).toBeFocused();
+		await page.keyboard.press("Alt+Enter");
+		await page.keyboard.press("ArrowDown");
+		await expect(menu.locator(".rr-ol-menu-active")).toHaveText("Heading 1");
+		await page.keyboard.press("Enter");
+		await expect(menu).toHaveCount(0);
+		await expect(hosts(page).locator("textarea")).toHaveAttribute("placeholder", "Heading 1");
+		await page.keyboard.type("Top");
+		await page.keyboard.press("Control+Enter");
+		await expect.poll(() => text(page, title)).toBe("para\n\n! Top");
+		// The outline still works: select and move
+		await frameOf(page, title).locator(".rr-ol h1").click();
+		await page.keyboard.press("Alt+ArrowUp");
+		await expect.poll(() => text(page, title)).toBe("! Top\n\npara");
 	});
 
 	test("block menu: insert after and turn into", async ({ page, request }) => {
