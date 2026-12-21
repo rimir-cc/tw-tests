@@ -1344,19 +1344,20 @@ test.describe("outline edit", () => {
 			}
 		});
 		const frame = frameOf(page, title), selected = frame.locator(".rr-ol-selected");
-		// Copy a with its sub-item: wikitext as plain text, rendered html without classes and tiddler links
+		// Copy a with its sub-item: markdown as plain text when md-bridge is loaded (else wikitext), rendered html without classes and tiddler links
 		await frame.locator("li").first().click({ position: { x: 30, y: 5 } });
 		await page.keyboard.press("Control+c");
 		await expect(frame.locator(".rr-ol-copied")).toHaveCount(1);
 		const clip = await page.evaluate(() => window.__clip);
-		expect(clip.plain).toBe("* a\n** a1 [[L]]");
+		const md = await page.evaluate(() => !!$tw.modules.titles["$:/plugins/rimir/md-bridge/convert.js"]);
+		expect(clip.plain).toBe(md ? "- a\n  - a1 L" : "* a\n** a1 [[L]]");
 		expect(JSON.parse(clip.own)).toEqual({ kind: "items", source: "* a\n** a1 [[L]]" });
 		expect(clip.html).toContain("<ul><li>a<ul><li>a1 L</li></ul></li></ul>");
 		// A sub-item copied alone: at level 1 for outside (no empty outer bullet); the outline format keeps its source
 		await clickItem(page, title, "y");
 		await page.keyboard.press("Control+c");
 		const sub = await page.evaluate(() => window.__clip);
-		expect(sub.plain).toBe("# y");
+		expect(sub.plain).toBe(md ? "1. y" : "# y");
 		expect(sub.html).toContain("<ol><li>y</li></ol>");
 		expect(JSON.parse(sub.own).source).toBe("## y");
 		await frame.locator("li").first().click({ position: { x: 30, y: 5 } });

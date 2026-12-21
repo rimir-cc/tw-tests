@@ -154,7 +154,7 @@ test.describe("outline overlay", () => {
 		});
 		await overlay.locator("li", { hasText: "t2" }).click();
 		await page.keyboard.press("Control+c");
-		await expect.poll(() => page.evaluate(() => window.__clip)).toBe("* t2");
+		await expect.poll(() => page.evaluate(() => window.__clip)).toBe("- t2"); // (plain text: markdown, md-bridge is loaded)
 		await expect(overlay.locator(".rr-ol-copied")).toHaveCount(1);
 		await page.keyboard.press("Control+x");
 		await expect.poll(() => text(page, target)).toBe("* t1");
@@ -187,7 +187,7 @@ test.describe("outline overlay", () => {
 		await page.keyboard.press("ArrowDown");
 		await expect(overlay.locator("li.rr-ol-selected")).toHaveText("t2");
 		await page.keyboard.press("Control+c");
-		await expect.poll(() => page.evaluate(() => window.__clip)).toBe("* t2");
+		await expect.poll(() => page.evaluate(() => window.__clip)).toBe("- t2"); // (plain text: markdown, md-bridge is loaded)
 	});
 
 	test("an overlay starts further right than its parent outline, a nested one further again", async ({ page, request }) => {
@@ -212,5 +212,18 @@ test.describe("outline overlay", () => {
 		await overlay.locator("[data-ol-overlay-action=story]").click();
 		await expect(overlay).toHaveCount(0);
 		await expect(frameOf(page, target).locator(".rr-ol.rr-ol-awake")).toHaveCount(1);
+	});
+	test("an externalized part on an item's line: a click into it selects the item and frames the part orange; shift-enter opens it", async ({ page, request }) => {
+		await createTiddler(request, title, { text: "* Parent <$transclude $tiddler=\"" + target + "\" $mode=\"block\"/>\n* after" });
+		await outlined(page, title);
+		const part = frameOf(page, title).locator("[data-ol-part]");
+		await expect(part).toHaveCount(1);
+		await part.locator("li", { hasText: "t2" }).click();
+		const parent = frameOf(page, title).locator("li[data-ol-id]", { hasText: "Parent" });
+		await expect(parent).toHaveClass(/rr-ol-selected/);
+		const style = await part.evaluate((n) => { const c = getComputedStyle(n); return c.outlineStyle + " " + c.outlineColor; });
+		expect(style).toBe("solid rgb(232, 128, 12)");
+		await page.keyboard.press("Shift+Enter");
+		await expect(frameOf(page, title).locator(`.rr-ol-overlay .rr-ol.rr-ol-awake[data-ol-tiddler="${target}"]`)).toHaveCount(1);
 	});
 });

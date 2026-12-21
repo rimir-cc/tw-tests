@@ -42,6 +42,7 @@
         "rimir/outline",
         "rimir/graphviz",
         "rimir/mermaid",
+        "rimir/md-bridge",
         "rimir/mindmap-elixir"
     ],
     "themes": [

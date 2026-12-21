@@ -36,6 +36,8 @@
         "rimir/outline",
         "rimir/graphviz",
         "rimir/mermaid",
+        "tiddlywiki/markdown",
+        "rimir/md-bridge",
         "rimir/knowledge-app"
     ],
     "themes": [

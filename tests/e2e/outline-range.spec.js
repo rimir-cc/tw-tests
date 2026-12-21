@@ -128,6 +128,40 @@ test.describe("outline range", () => {
 		await expect(frameOf(page, title).locator(".rr-ol > ul > li").first().locator(":scope > ul > li")).toHaveText(["a1", "a2", "a3"]);
 	});
 
+	test("ctrl-z after externalize deletes the new part; inline from the block menu puts sub-items back and deletes the part", async ({ page, request }) => {
+		const part = title + "/parts/part1";
+		extra.push(part);
+		const original = "* a\n** a1\n** a2\n** a3\n* b";
+		await createTiddler(request, title, { text: original });
+		await outlined(page, title);
+		const externalize = async () => {
+			await frameOf(page, title).locator(".rr-ol li li", { hasText: "a1" }).click();
+			await page.keyboard.press("Shift+ArrowDown");
+			await page.keyboard.press("Alt+Enter");
+			await frameOf(page, title).locator(".rr-ol-menu-item", { hasText: "Externalize" }).click();
+			await expect.poll(() => text(page, part)).toBe("* a1\n* a2");
+		};
+		const exists = () => page.evaluate((t) => $tw.wiki.tiddlerExists(t), part);
+		await externalize();
+		await page.keyboard.press("Control+z");
+		await expect.poll(() => text(page, title)).toBe(original);
+		await expect.poll(exists).toBe(false);
+		// Again, then Inline on the parent bullet
+		await externalize();
+		await frameOf(page, title).locator("[data-ol-part] li", { hasText: "a2" }).click();
+		await page.keyboard.press("Alt+Enter");
+		await frameOf(page, title).locator(".rr-ol-menu-item", { hasText: "Inline" }).click();
+		await expect.poll(() => text(page, title)).toBe(original);
+		await expect.poll(exists).toBe(false);
+		await expect(frameOf(page, title).locator("[data-ol-part]")).toHaveCount(0);
+		// Undo brings the part and its reference back
+		await page.keyboard.press("Control+z");
+		await expect.poll(() => text(page, part)).toBe("* a1\n* a2");
+		await expect(frameOf(page, title).locator(".rr-ol li li")).toHaveText(["a1", "a2", "a3"]);
+		// The browser saves the part it brought back: wait for that save, so the cleanup's delete comes after it
+		await expect.poll(async () => (await request.get(`/recipes/default/tiddlers/${encodeURIComponent(part)}`)).status()).toBe(200);
+	});
+
 	test("a bullet that is only a transclusion has the orange frame", async ({ page, request }) => {
 		const other = title + " other";
 		extra.push(other);
