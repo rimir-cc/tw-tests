@@ -421,7 +421,7 @@ test.describe("work-focus ring", () => {
 		const list = [];
 		for (let i = 1; i <= n; i++) {
 			list.push({ title: CONF + "g" + i, tags: "$:/tags/rimir/work-focus/group", "wf.name": "wftest" + i, caption: "Extra " + i, "wf.icon": "★", "wf.order": String(60 + i) });
-			list.push({ title: CONF + "a" + i, tags: "$:/tags/rimir/work-focus/action", caption: "Extra " + i, "wf.group": "wftest" + i, "wf.no-mark": "yes", text: `<$action-setfield $tiddler="${CONF}ran" text="${i}"/>` });
+			list.push({ title: CONF + "a" + i, tags: "$:/tags/rimir/work-focus/action", caption: "Run " + i, "wf.group": "wftest" + i, "wf.no-mark": "yes", text: `<$action-setfield $tiddler="${CONF}ran" text="${i}"/>` });
 		}
 		await addTiddlers(page, list);
 	}
@@ -667,7 +667,10 @@ test.describe("work-focus ring", () => {
 		await hover(page, group(page, "mute"), 200);
 		await expect(page.locator(".wf-ring .wf-tile[data-wf-kind=action]")).toHaveCount(3);
 		await expectClearLayout(page);
-		// an extra group runs its single action
+		// a group with one tile does not fan out and carries the tile's name; releasing on it runs the tile
+		await expect(group(page, "wftest3").locator(".wf-tile-more")).toHaveCount(0);
+		await expect(group(page, "wftest3").locator(".wf-tile-caption")).toHaveText("Run 3");
+		await expect(group(page, "wftest3")).toHaveAttribute("title", "Extra 3 ▸ Run 3");
 		await hover(page, group(page, "wftest3"), 50);
 		await page.mouse.up();
 		await expect.poll(() => page.evaluate((t) => $tw.wiki.getTiddlerText(t), CONF + "ran")).toBe("3");
