@@ -70,6 +70,29 @@ test.describe("kind-outline-port", () => {
 		await expect.poll(async () => (await page.request.get(`/recipes/default/tiddlers/${encodeURIComponent(fieldPart)}`)).status()).toBe(200);
 	});
 
+	test("the overlay's port circle sits on its right border and shows while the mouse is over the overlay", async ({ page, request }) => {
+		await createTiddler(request, fieldPart, { text: "body of the part\n\nsecond line", "kind.type": "koptask", caption: "x", status: "open" });
+		await createTiddler(request, fieldHost, { text: "p\n\n{{" + fieldPart + "}}" });
+		await page.goto("/");
+		await waitForTW(page);
+		await navigateToTiddler(page, fieldHost);
+		await wakeOutline(page, fieldHost);
+		const frame = frameOf(page, fieldHost);
+		await frame.locator(".rr-ol p", { hasText: "p" }).first().click();
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("Shift+Enter");
+		const overlay = frame.locator(".rr-ol-overlay").first();
+		const handle = overlay.locator(".ports-handle--overlay");
+		await expect(handle).toHaveCount(1);
+		await page.mouse.move(1, 1);
+		await expect.poll(() => handle.evaluate((h) => getComputedStyle(h).opacity)).toBe("0");
+		// Anywhere over the overlay's body, far from the handle
+		await overlay.locator("p[data-ol-id]", { hasText: "second line" }).hover({ position: { x: 5, y: 5 } });
+		await expect.poll(() => handle.evaluate((h) => getComputedStyle(h).opacity)).toBe("1");
+		const [box, ring] = await Promise.all([overlay.boundingBox(), handle.locator(".ports-ring").boundingBox()]);
+		expect(Math.abs(ring.x + ring.width / 2 - (box.x + box.width))).toBeLessThan(4);
+	});
+
 	test("externalize a bullet as a kind: an instance through kind, the label in the note, kind's bar in the overlay", async ({ page }) => {
 		await page.goto("/");
 		await waitForTW(page);

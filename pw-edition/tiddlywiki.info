@@ -27,6 +27,7 @@
         "rimir/work-focus",
         "rimir/kind",
         "rimir/kind-work-focus",
+        "rimir/ports",
         "rimir/typed",
         "rimir/statewrap",
         "rimir/appify",
