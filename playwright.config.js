@@ -2,6 +2,9 @@ const { defineConfig } = require("@playwright/test");
 const path = require("path");
 
 const WORK_FOCUS = /(^|[\\/])(kind-)?work-focus\.spec\.js$/;
+// filesystem-watcher writes files under pw-edition/tiddlers; its system-tiddler test makes the server create
+// alerts/filesystem-watcher-reload, a synced alert that every page loaded meanwhile shows over its tiddlers
+const FILESYSTEM_WATCHER = /(^|[\\/])filesystem-watcher\.spec\.js$/;
 
 module.exports = defineConfig({
 	testDir: "./tests/e2e",
@@ -17,7 +20,7 @@ module.exports = defineConfig({
 		{
 			name: "chromium",
 			use: { browserName: "chromium" },
-			testIgnore: WORK_FOCUS,
+			testIgnore: [WORK_FOCUS, FILESYSTEM_WATCHER],
 		},
 		{
 			// work-focus specs share synced state (ring config, mutes, area tags, kind-work-focus/me)
@@ -26,6 +29,14 @@ module.exports = defineConfig({
 			use: { browserName: "chromium" },
 			testMatch: WORK_FOCUS,
 			workers: 1,
+		},
+		{
+			// After all others, so no other test's page picks up its reload alert. Skipped when a test before it
+			// fails (not when one is only flaky); a single spec run (pwwiki.sh <spec>) skips the dependencies
+			name: "filesystem-watcher",
+			use: { browserName: "chromium" },
+			testMatch: FILESYSTEM_WATCHER,
+			dependencies: ["chromium", "work-focus"],
 		},
 	],
 	webServer: {

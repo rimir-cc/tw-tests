@@ -20,7 +20,8 @@ done
 
 CMD="npx playwright test $HEADED"
 if [ -n "$SPEC" ]; then
-  CMD="$CMD $SPEC"
+  # One spec: without the projects a project depends on (filesystem-watcher runs after all others)
+  CMD="$CMD --no-deps $SPEC"
 fi
 
 echo "Running: $CMD"
