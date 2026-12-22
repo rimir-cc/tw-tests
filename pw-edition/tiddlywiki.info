@@ -38,6 +38,7 @@
         "rimir/mermaid",
         "tiddlywiki/markdown",
         "rimir/md-bridge",
+        "rimir/kind-outline-port",
         "rimir/knowledge-app"
     ],
     "themes": [

@@ -43,6 +43,7 @@
         "rimir/graphviz",
         "rimir/mermaid",
         "rimir/md-bridge",
+        "rimir/kind-outline-port",
         "rimir/mindmap-elixir"
     ],
     "themes": [
