@@ -1045,6 +1045,22 @@ test.describe("outline edit", () => {
 		await page.keyboard.press("Control+z");
 		await expect.poll(() => text(page, title)).toBe(start);
 	});
+	test("Ctrl-Click on an empty tiddler starts a bulleted list with the caret in its first item", async ({ page, request }) => {
+		await createTiddler(request, title, { text: "" });
+		await open(page, title);
+		const frame = frameOf(page, title);
+		await expect(frame.locator(".rr-ol-empty")).toHaveText(/Ctrl-Click/);
+		await frame.locator(".rr-ol-empty").click({ modifiers: ["Control"] });
+		await expect(hosts(page)).toHaveCount(1);
+		// Typed straight away: the field has the focus
+		await page.keyboard.type("a");
+		await page.keyboard.press("Enter");
+		await expect.poll(() => text(page, title)).toBe("* a");
+		await expect(hosts(page)).toHaveCount(1);
+		await page.keyboard.type("b");
+		await page.keyboard.press("Control+Enter");
+		await expect.poll(() => text(page, title)).toBe("* a\n* b");
+	});
 	test("empty tiddler, insert before, heading moves across blocks, heading to bullet", async ({ page, request }) => {
 		await createTiddler(request, title, { text: "" });
 		await open(page, title);
@@ -1053,6 +1069,11 @@ test.describe("outline edit", () => {
 		await expect(frame.locator(".rr-ol-empty")).toHaveText(/Ctrl-Click/);
 		await frame.locator(".rr-ol-empty").click({ modifiers: ["Control"] });
 		await expect(frame.locator(".rr-ol.rr-ol-awake")).toHaveCount(1);
+		// The click opens the editor on a first bullet; Escape leaves the tiddler empty
+		await expect(hosts(page)).toHaveCount(1);
+		await page.keyboard.press("Escape");
+		await expect(hosts(page)).toHaveCount(0);
+		expect(await text(page, title)).toBe("");
 		// Awake and empty: the hint changes; Enter writes a first paragraph
 		await expect(frame.locator(".rr-ol-empty")).toHaveText(/Enter writes a first paragraph/);
 		await page.keyboard.press("Enter");

@@ -184,6 +184,12 @@ async function wakeOutline(page, title) {
 	const frame = page.locator(`.tc-tiddler-frame[data-tiddler-title="${title.replace(/"/g, '\\"')}"]`).first();
 	await frame.locator(".rr-ol").dispatchEvent("click", { ctrlKey: true, bubbles: true });
 	await frame.locator(".rr-ol.rr-ol-awake").waitFor();
+	// On a tiddler without units the click also opens the editor for a first bullet: only wake here
+	const host = frame.locator(".rr-ol-editor-host");
+	if(await host.count()) {
+		await page.keyboard.press("Escape");
+		await host.waitFor({ state: "detached" });
+	}
 }
 
 module.exports = {
